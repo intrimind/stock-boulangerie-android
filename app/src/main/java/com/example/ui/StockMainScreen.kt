@@ -256,6 +256,9 @@ fun StockMainScreen(viewModel: StockViewModel) {
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
+        val isActivated by viewModel.isActivated.collectAsStateWithLifecycle()
+        val daysRemaining = viewModel.getDaysRemaining()
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -266,45 +269,74 @@ fun StockMainScreen(viewModel: StockViewModel) {
                 }
                 .padding(innerPadding)
         ) {
-            when (currentTab) {
-                "stock" -> StockOverviewTab(
-                    viewModel = viewModel,
-                    itemsList = itemsList,
-                    searchQuery = searchQuery,
-                    onItemClick = { selectedItemForDetail = it }
-                )
-                "reception" -> TransactionsTab(
-                    viewModel = viewModel,
-                    itemsList = itemsList,
-                    transactionsList = transactionsList,
-                    scope = scope,
-                    snackbarHostState = snackbarHostState
-                )
-                "finances" -> FinancesTab(
-                    viewModel = viewModel,
-                    transactionsList = transactionsList,
-                    scope = scope,
-                    snackbarHostState = snackbarHostState
-                )
-                "produits" -> ConfigProductsTab(
-                    viewModel = viewModel,
-                    itemsList = itemsList,
-                    onDeleteRequest = { showDeleteConfirmItem = it },
-                    scope = scope,
-                    snackbarHostState = snackbarHostState
-                )
-                "archives" -> ArchivesTab(
-                    viewModel = viewModel,
-                    latest5 = latest5Backups,
-                    allBackups = allBackups,
-                    backupFolder = backupFolderLocation,
-                    backupFolderUri = backupFolderUri,
-                    onChooseFolder = { folderPickerLauncher.launch(null) },
-                    onPreviewBackup = { showBackupPreview = it },
-                    onRestoreRequest = { showRestoreConfirm = it },
-                    scope = scope,
-                    snackbarHostState = snackbarHostState
-                )
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (!isActivated) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFFFFF3CD))
+                            .clickable { showSettingsDialog = true }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = Color(0xFF856404),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Version d'essai • $daysRemaining jour(s) restant(s) • Activer maintenant",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF856404)
+                        )
+                    }
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    when (currentTab) {
+                        "stock" -> StockOverviewTab(
+                            viewModel = viewModel,
+                            itemsList = itemsList,
+                            searchQuery = searchQuery,
+                            onItemClick = { selectedItemForDetail = it }
+                        )
+                        "reception" -> TransactionsTab(
+                            viewModel = viewModel,
+                            itemsList = itemsList,
+                            transactionsList = transactionsList,
+                            scope = scope,
+                            snackbarHostState = snackbarHostState
+                        )
+                        "finances" -> FinancesTab(
+                            viewModel = viewModel,
+                            transactionsList = transactionsList,
+                            scope = scope,
+                            snackbarHostState = snackbarHostState
+                        )
+                        "produits" -> ConfigProductsTab(
+                            viewModel = viewModel,
+                            itemsList = itemsList,
+                            onDeleteRequest = { showDeleteConfirmItem = it },
+                            scope = scope,
+                            snackbarHostState = snackbarHostState
+                        )
+                        "archives" -> ArchivesTab(
+                            viewModel = viewModel,
+                            latest5 = latest5Backups,
+                            allBackups = allBackups,
+                            backupFolder = backupFolderLocation,
+                            backupFolderUri = backupFolderUri,
+                            onChooseFolder = { folderPickerLauncher.launch(null) },
+                            onPreviewBackup = { showBackupPreview = it },
+                            onRestoreRequest = { showRestoreConfirm = it },
+                            scope = scope,
+                            snackbarHostState = snackbarHostState
+                        )
+                    }
+                }
             }
         }
     }
@@ -456,6 +488,160 @@ fun StockMainScreen(viewModel: StockViewModel) {
                                         color = if (isDarkTheme) BakeryDarkTextLight else BakeryDarkText,
                                         lineHeight = 18.sp
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // Activation & Licence Section
+                    Text(
+                        text = "ACTIVATION & LICENCE",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Start
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    val isLicensed by viewModel.isActivated.collectAsStateWithLifecycle()
+                    val devId = viewModel.getDeviceId()
+                    val daysRemaining = viewModel.getDaysRemaining()
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFF1F5F9)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp)
+                        ) {
+                            if (isLicensed) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = Color(0xFF4CAF50),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = "Licence Active",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = Color(0xFF4CAF50)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Votre application est activée à vie sur cet appareil.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                )
+                            } else {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = Color(0xFFE65100),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = "Version d'essai : $daysRemaining jour(s)",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = Color(0xFFE65100)
+                                    )
+                                }
+                                
+                                Spacer(modifier = Modifier.height(10.dp))
+                                
+                                Text(
+                                    text = "Rapprochez-vous du développeur pour l'activation.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                                )
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                // Device ID copy section
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isDarkTheme) Color(0xFF332B25) else Color(0xFFFFF6ED))
+                                        .clickable {
+                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                            val clip = android.content.ClipData.newPlainText("ID de l'appareil", devId)
+                                            clipboard.setPrimaryClip(clip)
+                                            android.widget.Toast.makeText(context, "ID copié !", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                        .padding(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text("ID DE L'APPAREIL", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = if (isDarkTheme) Color(0xFFFFD180) else Color(0xFF8D6E63))
+                                        Text(devId, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (isDarkTheme) Color(0xFFFFD180) else Color(0xFF8D6E63))
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Default.ContentCopy,
+                                        contentDescription = "Copier",
+                                        tint = if (isDarkTheme) Color(0xFFFFD180) else Color(0xFF8D6E63),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                var keyInput by remember { mutableStateOf("") }
+                                var keyError by remember { mutableStateOf(false) }
+
+                                OutlinedTextField(
+                                    value = keyInput,
+                                    onValueChange = {
+                                        keyInput = it.uppercase()
+                                        keyError = false
+                                    },
+                                    placeholder = { Text("LIC-XXXX-...") },
+                                    label = { Text("Clé d'activation") },
+                                    singleLine = true,
+                                    isError = keyError,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)
+                                )
+
+                                if (keyError) {
+                                    Text(
+                                        text = "Clé d'activation incorrecte !",
+                                        color = MaterialTheme.colorScheme.error,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Button(
+                                    onClick = {
+                                        val success = viewModel.activateApp(keyInput)
+                                        if (success) {
+                                            android.widget.Toast.makeText(context, "Suite activée avec succès !", android.widget.Toast.LENGTH_LONG).show()
+                                        } else {
+                                            keyError = true
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Valider la licence", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

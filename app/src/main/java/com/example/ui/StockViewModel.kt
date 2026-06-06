@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
+import android.provider.Settings
+import java.security.MessageDigest
 
 class StockViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -55,6 +57,8 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     init {
+        getInstallDate()
+        getDeviceId()
         viewModelScope.launch {
             repository.checkAndPrepopulate()
         }
@@ -326,5 +330,107 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.deleteBackupLog(backup)
         }
+    }
+
+    // --- LICENSING & TRIAL MANAGEMENT ---
+
+    private fun sha256(input: String): String {
+        val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray())
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    fun getDeviceId(): String {
+        var deviceId = prefs.getString("unique_device_id", "") ?: ""
+        if (deviceId.isEmpty()) {
+            val androidId = Settings.Secure.getString(getApplication<Application>().contentResolver, Settings.Secure.ANDROID_ID)
+            val rawId = if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
+                androidId
+            } else {
+                UUID.randomUUID().toString()
+            }
+            val hash = sha256(rawId).take(12).uppercase()
+            deviceId = "IM-${hash.substring(0, 4)}-${hash.substring(4, 8)}-${hash.substring(8, 12)}"
+            prefs.edit().putString("unique_device_id", deviceId).apply()
+        }
+        return deviceId
+    }
+
+    fun generateLicenseKey(devId: String): String {
+        val salt = "IntriMind_Secret_Salt_Boulangerie_Stock_2026!"
+        val rawHash = sha256(devId + salt).uppercase()
+        val part = rawHash.take(16)
+        return "LIC-${part.substring(0, 4)}-${part.substring(4, 8)}-${part.substring(8, 12)}-${part.substring(12, 16)}"
+    }
+
+    fun getInstallDate(): Long {
+        var installTime = prefs.getLong("install_date", 0L)
+        if (installTime == 0L) {
+            installTime = System.currentTimeMillis()
+            prefs.edit().putLong("install_date", installTime).apply()
+        }
+        return installTime
+    }
+
+    private fun ensureTimeIntegrity() {
+        val lastSeenTime = prefs.getLong("last_seen_time", 0L)
+        val currentTime = System.currentTimeMillis()
+        
+        // 1 hour tolerance for small NTP sync adjustments
+        val toleranceMs = 60L * 60L * 1000L 
+        
+        if (lastSeenTime > 0 && currentTime < (lastSeenTime - toleranceMs)) {
+            // L'horloge a été reculée ! (Time tampered)
+            prefs.edit().putBoolean("trial_tampered", true).apply()
+        }
+        
+        // Update last seen time if it moves forward normally
+        if (currentTime > lastSeenTime) {
+            prefs.edit().putLong("last_seen_time", currentTime).apply()
+        }
+    }
+
+    fun getDaysRemaining(): Long {
+        if (isActivated.value) return 7L
+        ensureTimeIntegrity()
+        
+        val isTampered = prefs.getBoolean("trial_tampered", false)
+        if (isTampered) return 0L // Pénalité: période d'essai expirée
+        
+        val installTime = getInstallDate()
+        val elapsedMs = System.currentTimeMillis() - installTime
+        val msIn7Days = 7L * 24L * 60L * 60L * 1000L
+        val remainingMs = msIn7Days - elapsedMs
+        return (remainingMs / (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
+    }
+
+    fun isTrialExpired(): Boolean {
+        if (isActivated.value) return false
+        ensureTimeIntegrity()
+        
+        val isTampered = prefs.getBoolean("trial_tampered", false)
+        if (isTampered) return true // Expiré si triche détectée
+        
+        val installTime = getInstallDate()
+        val elapsedMs = System.currentTimeMillis() - installTime
+        val msIn7Days = 7L * 24L * 60L * 60L * 1000L
+        return elapsedMs > msIn7Days
+    }
+
+    private val _isActivated = MutableStateFlow(
+        prefs.getString("license_key", "")?.let { savedKey ->
+            savedKey.isNotEmpty() && savedKey == generateLicenseKey(getDeviceId())
+        } ?: false
+    )
+    val isActivated: StateFlow<Boolean> = _isActivated.asStateFlow()
+
+    fun activateApp(key: String): Boolean {
+        val expected = generateLicenseKey(getDeviceId())
+        val formattedKey = key.trim().uppercase()
+        if (formattedKey == expected) {
+            prefs.edit().putString("license_key", formattedKey).apply()
+            _isActivated.value = true
+            return true
+        }
+        return false
     }
 }
